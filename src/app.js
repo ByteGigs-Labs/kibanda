@@ -100,13 +100,8 @@ export function createApp({ daraja, orders, publicUrl, callbackToken, log = () =
     if (!sameSecret(req.params.token, callbackToken)) return res.sendStatus(404);
     res.json({ ResultCode: 0, ResultDesc: "Accepted" }); // answer Daraja first, then do the work
 
-    let result;
-    try {
-      result = parseStkCallback(req.body);
-    } catch {
-      log("ignored a callback that isn't an STK Push result");
-      return;
-    }
+    const result = parseStkCallback(req.body);
+    if (!result) return log("ignored a callback that isn't an STK Push result");
     const order = orders.byCheckoutRequestId(result.checkoutRequestId);
     if (!order) return log(`callback for an unknown checkout ${result.checkoutRequestId}`);
     order.callbackReceived = true;
