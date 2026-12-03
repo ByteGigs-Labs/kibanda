@@ -1,0 +1,31 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+
+      # A Daraja mock on localhost that sends real STK Push callbacks to the app.
+      # No ngrok, no sandbox keys, no flaky sandbox.
+      - id: daraja
+        uses: ByteGigs-Labs/daraja-mock-action@92b5d163c6adf174ee664941dc97767fdf8b514b # v1.0.0
+
+      - run: npm test
+        env:
+          DARAJA_BASE_URL: ${{ steps.daraja.outputs.url }}

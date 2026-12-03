@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kibanda: pay with M-PESA</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<main>
+  <h1>Kibanda</h1>
+  <p class="lede">A tiny shop that takes M-PESA. Pick something, enter your number, and approve the prompt on your phone.</p>
+
+  <form id="checkout">
+    <fieldset>
+      <legend>What are you buying?</legend>
+      <div id="products"></div>
+    </fieldset>
+    <label for="phone">Your M-PESA number</label>
+    <input id="phone" name="phone" inputmode="tel" autocomplete="tel" placeholder="0712 345 678" required>
+    <p class="error" id="error" role="alert" hidden></p>
+    <button type="submit">Pay with M-PESA</button>
+  </form>
+
+  <section id="status" aria-live="polite" hidden>
+    <h2 id="status-title">Check your phone</h2>
+    <p id="status-text">Enter your M-PESA PIN to approve the payment.</p>
+    <button type="button" id="again" hidden>Buy something else</button>
+  </section>
+</main>
+<script src="/app.js" type="module"></script>
+</body>
+</html>

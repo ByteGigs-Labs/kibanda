@@ -1,0 +1,22 @@
+{
+  "name": "kibanda",
+  "version": "1.0.0",
+  "description": "A real M-PESA checkout built only from public packages and docs",
+  "scripts": {
+    "start": "node --env-file-if-exists=.env src/server.js",
+    "test": "node --test"
+  },
+  "license": "Apache-2.0",
+  "dependencies": {
+    "@bytegigs/daraja": "^0.2.0",
+    "express": "^5.3.0"
+  },
+  "devDependencies": {
+    "@bytegigs/daraja-mock": "^0.2.0"
+  },
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=20"
+  }
+}
