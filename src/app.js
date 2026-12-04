@@ -14,10 +14,14 @@ const sameSecret = (given, expected) => {
 };
 
 /** A small per-address limit on checkouts, so nobody can spam STK prompts at strangers. */
-function checkoutLimiter({ limit = 5, windowMs = 10 * 60_000 } = {}) {
+function checkoutLimiter({ limit = 5, windowMs = 10 * 60_000, maxAddresses = 50_000 } = {}) {
   const hits = new Map();
   return (req, res, next) => {
     const now = Date.now();
+    if (hits.size > maxAddresses) {
+      // Forget addresses with nothing recent, so the map can't grow without limit.
+      for (const [ip, times] of hits) if (now - times.at(-1) >= windowMs) hits.delete(ip);
+    }
     const recent = (hits.get(req.ip) ?? []).filter((t) => now - t < windowMs);
     if (recent.length >= limit) {
       return res.status(429).json({ error: "Too many checkouts from this connection. Try again in a few minutes." });
@@ -28,15 +32,28 @@ function checkoutLimiter({ limit = 5, windowMs = 10 * 60_000 } = {}) {
   };
 }
 
-export function createApp({ daraja, orders, publicUrl, callbackToken, log = () => {}, limiter = checkoutLimiter() }) {
+export function createApp({
+  daraja,
+  orders,
+  publicUrl,
+  callbackToken,
+  log = () => {},
+  limiter = checkoutLimiter(),
+  trustProxy = false,
+}) {
   if (!callbackToken || callbackToken.length < 24) throw new Error("CALLBACK_TOKEN must be at least 24 characters");
   const callbackUrl = `${publicUrl.replace(/\/$/, "")}/daraja/callback/${callbackToken}`;
   const app = express();
   app.disable("x-powered-by");
+  // Behind a proxy (Render, Railway, nginx) every request comes from the proxy's address,
+  // and the checkout limit would apply to all customers at once. Set TRUST_PROXY=1 there,
+  // and only there: otherwise anyone could pick their own address with X-Forwarded-For.
+  if (trustProxy) app.set("trust proxy", 1);
   app.use((req, res, next) => {
     res.set({
       "Content-Security-Policy": "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
       "X-Content-Type-Options": "nosniff",
+      "Cache-Control": "no-store",
       "Referrer-Policy": "no-referrer",
     });
     next();
@@ -78,12 +95,15 @@ export function createApp({ daraja, orders, publicUrl, callbackToken, log = () =
       log(`stkPush failed for ${order.id}: ${error.message}`);
       return res.status(502).json({ error: "We couldn't reach M-PESA. Try again in a minute." });
     }
-    res.status(201).json({ orderId: order.id, amount: order.amount });
+    res.status(201).json({ orderId: order.id, orderToken: order.accessToken, amount: order.amount });
   });
 
   app.get("/api/orders/:id", (req, res) => {
     const order = orders.get(req.params.id);
-    if (!order) return res.status(404).json({ error: "No such order." });
+    // A wrong token and a missing order look the same, so ids can't be probed.
+    if (!order || !sameSecret(req.get("x-order-token") ?? "", order.accessToken)) {
+      return res.status(404).json({ error: "No such order." });
+    }
     res.json({
       id: order.id,
       product: order.productName,

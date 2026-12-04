@@ -57,14 +57,20 @@ const api = async (path, init = {}) => {
   });
   return { status: response.status, body: await response.json().catch(() => null) };
 };
-const checkout = (phone, productId = "chai-masala") =>
-  api("/api/checkout", { method: "POST", body: JSON.stringify({ productId, phone }) });
+const tokens = new Map(); // orderId -> the token the customer's browser would hold
+const checkout = async (phone, productId = "chai-masala") => {
+  const response = await api("/api/checkout", { method: "POST", body: JSON.stringify({ productId, phone }) });
+  if (response.body?.orderId) tokens.set(response.body.orderId, response.body.orderToken);
+  return response;
+};
+const readOrder = (orderId, token = tokens.get(orderId)) =>
+  api(`/api/orders/${orderId}`, { headers: token === null ? {} : { "X-Order-Token": token } });
 
 async function settled(orderId, { reconcile = false, timeoutMs = 20_000 } = {}) {
   const until = Date.now() + timeoutMs;
   while (Date.now() < until) {
     if (reconcile) await reconcileOnce({ daraja, orders, firstCheckMs: 0, everyMs: 0 });
-    const { body } = await api(`/api/orders/${orderId}`);
+    const { body } = await readOrder(orderId);
     if (body.status !== "awaiting_payment") return body;
     await new Promise((r) => setTimeout(r, 250));
   }
@@ -142,4 +148,28 @@ test("bad input gets a plain message and no prompt is sent", async () => {
     body: JSON.stringify({ productId: "kikombe", phone: "0712345678", amount: 1 }),
   });
   assert.equal(priced.body.amount, 650, "an amount sent by the browser is ignored");
+});
+
+test("an order can only be read with the token its checkout returned", async () => {
+  const { body } = await checkout("0712 345 678");
+  assert.match(body.orderToken, /^[A-Za-z0-9_-]{24}$/);
+  await settled(body.orderId);
+
+  const missing = await readOrder(body.orderId, null);
+  const wrong = await readOrder(body.orderId, "x".repeat(24));
+  const unknown = await readOrder("KB-00000000", body.orderToken);
+  assert.equal(missing.status, 404);
+  assert.equal(wrong.status, 404);
+  assert.equal(unknown.status, 404);
+  assert.deepEqual(wrong.body, unknown.body, "a wrong token looks exactly like a missing order");
+
+  const right = await readOrder(body.orderId);
+  assert.equal(right.status, 200);
+  assert.equal(right.body.status, "paid");
+});
+
+test("another customer's token doesn't open my order", async () => {
+  const mine = (await checkout("0712 345 678")).body;
+  const theirs = (await checkout("0712 345 679")).body;
+  assert.equal((await readOrder(mine.orderId, theirs.orderToken)).status, 404);
 });
