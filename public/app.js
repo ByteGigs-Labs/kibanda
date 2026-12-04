@@ -25,10 +25,10 @@ const show = (heading, body, done) => {
   again.hidden = !done;
 };
 
-async function follow(orderId) {
+async function follow(orderId, orderToken) {
   for (let i = 0; i < 200; i++) {
     await new Promise((r) => setTimeout(r, 2000));
-    const order = await (await fetch(`/api/orders/${encodeURIComponent(orderId)}`)).json();
+    const order = await (await fetch(`/api/orders/${encodeURIComponent(orderId)}`, { headers: { "X-Order-Token": orderToken } })).json();
     if (order.status === "paid") return show("Paid. Thank you!", `${order.product}, ${ksh(order.amount)}${order.receipt ? `. M-PESA receipt ${order.receipt}` : ""}.`, true);
     if (order.status === "failed") return show("Payment didn't go through", order.meaning ?? "Try again.", true);
     if (order.status === "unknown") return show("We couldn't confirm your payment", order.meaning, true);
@@ -49,7 +49,7 @@ form.addEventListener("submit", async (event) => {
   form.hidden = true;
   status.hidden = false;
   show("Check your phone", `Enter your M-PESA PIN to pay ${ksh(data.amount)}. Order ${data.orderId}.`, false);
-  follow(data.orderId);
+  follow(data.orderId, data.orderToken);
 });
 
 again.addEventListener("click", () => {

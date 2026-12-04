@@ -12,6 +12,9 @@ export function createOrderStore() {
       const id = `KB-${randomBytes(4).toString("hex").toUpperCase()}`;
       const order = {
         id,
+        // The id is short (it goes to M-PESA as the account reference) and can be guessed.
+        // Reading an order needs this token, which only the customer's browser receives.
+        accessToken: randomBytes(18).toString("base64url"),
         productId: product.id,
         productName: product.name,
         amount: product.price,

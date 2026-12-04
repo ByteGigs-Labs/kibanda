@@ -27,6 +27,7 @@ const { app, callbackUrl } = createApp({
   orders,
   publicUrl: env("PUBLIC_URL"),
   callbackToken: env("CALLBACK_TOKEN"),
+  trustProxy: process.env.TRUST_PROXY === "1",
   log,
 });
 

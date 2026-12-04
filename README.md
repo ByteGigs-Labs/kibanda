@@ -11,7 +11,8 @@ A small shop that takes M-PESA payments by STK Push, built only from public pack
 - **The price comes from the server.** The browser sends a product id; an `amount` in the request is ignored.
 - **The callback URL has a secret in it,** checked in constant time, and junk bodies are ignored without crashing the app.
 - **STK Push is never retried automatically,** so nobody gets a second prompt.
-- **Checkouts are rate-limited per address,** so the form can't be used to spam prompts at strangers.
+- **Orders can only be read by the customer who placed them.** Order ids are short (they go to M-PESA as the account reference) and could be guessed, so reading one needs a random token that only the customer's browser receives. A wrong token looks exactly like a missing order.
+- **Checkouts are rate-limited per address,** so the form can't be used to spam prompts at strangers. Behind a reverse proxy, set `TRUST_PROXY=1` so the limit counts customers rather than the proxy.
 
 ## Tested in CI without ngrok or sandbox keys
 
